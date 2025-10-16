@@ -1,4 +1,4 @@
-// gobrowse - advanced Go TUI file browser
+// Goranger - advanced Go TUI file browser
 // Single-file implementation (main.go)
 // Features:
 // - Dual-pane TUI using tview (file list + preview)
@@ -9,7 +9,7 @@
 // - Configurable keybindings (easy to change at top)
 //
 // Usage:
-//   go mod init gobrowse
+//   go mod init Goranger
 //   go get github.com/rivo/tview github.com/gdamore/tcell/v2
 //   go run main.go
 
@@ -122,11 +122,12 @@ func NewAppState() (*AppState, error) {
 	state := &AppState{
 		app:        tview.NewApplication(),
 		filesList:  tview.NewList().ShowSecondaryText(false),
-		preview:    tview.NewTextView().SetDynamicColors(true).SetWrap(true).SetChangedFunc(func() { state.app.Draw() }),
+		preview:    tview.NewTextView().SetDynamicColors(true).SetWrap(true),
 		status:     tview.NewTextView().SetDynamicColors(true),
 		currentDir: cwd,
 		bookmarks:  make([]string, 0),
 	}
+	state.preview.SetChangedFunc(func() { state.app.Draw() })
 	return state, nil
 }
 
@@ -145,9 +146,6 @@ func (s *AppState) loadFiles() error {
 }
 
 func (s *AppState) sortFiles() {
-	s.lock.Lock()
-	defer s.lock.Unlock()
-
 	slice := make([]fs.DirEntry, 0, len(s.files))
 	for _, e := range s.files {
 		slice = append(slice, e)
@@ -312,14 +310,16 @@ func (s *AppState) updateStatus(msg string) {
 }
 
 func (s *AppState) showModal(message string, buttons []string, done func(int, string)) {
-	modal := tview.NewModal().SetText(message).AddButtons(buttons).SetDoneFunc(done)
-	// push modal
-	root := s.app.GetRoot()
-	flex := tview.NewFlex().SetDirection(tview.FlexRow)
-	flex.AddItem(root, 0, 1, false)
-	flex.AddItem(modal, 0, 1, true)
-	_ = s.app.SetRoot(flex, true)
-	// when modal closed restore layout handled by done
+	modal := tview.NewModal().
+		SetText(message).
+		AddButtons(buttons).
+		SetDoneFunc(func(buttonIndex int, buttonLabel string) {
+			_ = s.app.SetRoot(s.layout(), true)
+			if done != nil {
+				done(buttonIndex, buttonLabel)
+			}
+		})
+	_ = s.app.SetRoot(modal, true)
 }
 
 // File operations
@@ -507,15 +507,20 @@ func (s *AppState) toggleBookmark() {
 
 func (s *AppState) listBookmarks() {
 	if len(s.bookmarks) == 0 {
-		s.showModal("No bookmarks set", []string{"OK"}, func(_ int, _ string) {})
+		s.showModal("No bookmarks set", []string{"OK"}, nil)
 		return
 	}
 	list := tview.NewList()
 	for _, b := range s.bookmarks {
-		bb := b
-		list.AddItem(b, "", 0, func() { s.changeDir(bb) })
+		bookmark := b // capture for closure
+		list.AddItem(b, "", 0, func() {
+			_ = s.app.SetRoot(s.layout(), true)
+			s.changeDir(bookmark)
+		})
 	}
-	list.SetDoneFunc(func() { _ = s.app.SetRoot(s.layout(), true) })
+	list.SetDoneFunc(func() {
+		_ = s.app.SetRoot(s.layout(), true)
+	})
 	list.SetBorder(true).SetTitle("Bookmarks")
 	_ = s.app.SetRoot(list, true)
 }
@@ -543,7 +548,7 @@ Backspace - Go up
 ` + fmt.Sprintf("'%c' - Open with system default\n'%c' - Delete\n'%c' - Rename\n'%c' - Copy\n'%c' - Move\n'%c' - Bookmark toggle\n'%c' - List bookmarks\n'%c' - Search\n'%c' - Help\n'%c' - Quit\n",
 		KeyOpen, KeyDelete, KeyRename, KeyCopy, KeyMove, KeyBookmark, KeyListBook, KeySearch, KeyHelp, KeyQuit)
 
-	s.showModal(help, []string{"OK"}, func(_ int, _ string) { _ = s.app.SetRoot(s.layout(), true) })
+	s.showModal(help, []string{"OK"}, nil)
 }
 
 // Layout
@@ -664,12 +669,15 @@ func main() {
 		return
 	}
 
-	state.refreshList()
-	state.updateStatus("Ready")
 	state.setupKeys()
 
 	root := state.layout()
 	state.app.SetRoot(root, true).EnableMouse(true)
+
+	go func() {
+		state.refreshList()
+		state.updateStatus("Ready")
+	}()
 
 	// handle resize by redrawing preview
 	state.preview.SetChangedFunc(func() { state.app.Draw() })

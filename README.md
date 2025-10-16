@@ -6,8 +6,11 @@ Goranger is a lightweight, text-based file browser for your terminal. It’s des
 Goranger is built in [Go](https://go.dev/) using [tview](https://github.com/rivo/tview) and [tcell](https://github.com/gdamore/tcell). It’s a simple, practical tool for anyone who prefers working in a terminal and wants quick file navigation.
 
 ## Current Features
-- Fast directory listing for efficient navigation.
-- Modal previews to quickly check file paths.
+- Dual-pane layout with a file list and a preview pane.
+- Fast, asynchronous text file previews with configurable size limits.
+- File operations: open with system default, delete, rename, copy, and move.
+- Bookmarking system to quickly save and jump to frequent directories.
+- Search/filter functionality to quickly find files in the current directory.
 - Cross-platform support for Linux, macOS, and Windows.
 
 ## Installation
@@ -15,13 +18,23 @@ Goranger is built in [Go](https://go.dev/) using [tview](https://github.com/rivo
 git clone https://github.com/yourusername/goranger.git
 cd goranger
 go mod tidy
-go run main.go
+go build
 ```
 
 ## Usage
 - Use the arrow keys to move through directories.
-- Press **Enter** to preview the selected file path.
-- Press **q** or **Ctrl+C** to exit.
+- **Enter**: Open a directory or preview a file.
+- **Backspace**: Go up to the parent directory.
+- **o**: Open the selected file with the system's default application.
+- **d**: Delete the selected file or directory (with confirmation).
+- **r**: Rename the selected file or directory.
+- **c**: Copy the selected file or directory.
+- **m**: Move the selected file or directory.
+- **b**: Toggle a bookmark for the current directory.
+- **B**: List all saved bookmarks.
+- **/**: Start a search to filter files in the current view.
+- **h**: Show the help modal with all keybindings.
+- **q** or **Ctrl+C**: Exit the application.
 
 ## Why This Exists
 Sometimes a quick, terminal-based file browser is all you need. Goranger keeps it simple while remaining functional.
